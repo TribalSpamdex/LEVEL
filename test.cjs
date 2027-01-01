@@ -26,3 +26,35 @@ assert.equal(el.statusText.textContent,'No fresh sensor data')
 
 assert.deepEqual(lifts([0,2],2900,1570,1550),[55,0,54,0])
 assert.deepEqual(lifts([1,0],2900,1560,1540),[0,0,51,51])
+
+ctx.localStorage.setItem=()=>{}
+ctx.confirm=()=>true
+function feed(beta,gamma){
+ for(let i=0;i<21;i++){now+=80;run('read({beta:'+beta+',gamma:'+gamma+'})')}
+}
+feed(0,0)
+el.zero.onclick()
+el.mount.onclick()
+feed(80,0)
+assert.equal(el.statusText.textContent,'Calibrate upright')
+el.zero.onclick()
+feed(81,0)
+assert.equal(el.end.textContent,'Rear low')
+assert.equal(el.pitch.textContent,'1.00°')
+feed(81.01,0)
+assert.equal(el.pitch.textContent,'1.00°')
+feed(0,-90)
+assert.equal(el.statusText.textContent,'Calibrate upright')
+el.zero.onclick()
+feed(-1,-90)
+assert.equal(el.side.textContent,'Left low')
+feed(0,-89)
+assert.equal(el.end.textContent,'Front low')
+feed(0,90)
+el.zero.onclick()
+feed(1,90)
+assert.equal(el.side.textContent,'Left low')
+el.mount.onclick()
+feed(0,0)
+assert.equal(el.statusText.textContent,'Within tolerance')
+assert(run('!!cfg.zero && !!cfg.mountedZero'))
