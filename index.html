@@ -22,12 +22,13 @@
 <footer><button id=start>Start level</button><button id=zero disabled>Set zero</button></footer>
 <section id=controls hidden><label>Demo pitch<input type=range min=-4 max=4 step=.1 value=-1.2 id=p></label><label>Demo roll<input type=range min=-4 max=4 step=.1 value=.8 id=r></label></section>
 <div id=note><small id=ref></small><br><button id=demo>Try demo</button></div>
-<dialog id=setup><form id=form><h2>Van setup</h2><p>Measure between axle centres and between left and right tyre centres. Leave both blank for angles only.</p>
+<dialog id=setup><form id=form><h2>Van setup</h2><p>Toyota Alphard G · 2003 · 2.4 petrol<br>AX is the provisional default. Select your trim or edit the measurements. Clear all three for angles only.</p><div class=row><button type=button id=ax>Use AX</button><button type=button id=as>Use AS</button></div>
 <label>Wheelbase (mm)<input type=number id=base min=1000 max=10000></label>
-<label>Track width (mm)<input type=number id=track min=700 max=4000></label>
+<label>Front track (mm)<input type=number id=track min=700 max=4000></label>
+<label>Rear track (mm)<input type=number id=rear min=700 max=4000></label>
 <label>Level tolerance per axis (°)<input type=number id=tol min=.1 max=2 step=.1 required></label>
 <label>Physical top edge points towards<select id=facing><option>Windscreen</option><option>Rear</option><option>Right side</option><option>Left side</option></select></label>
-<p>Keep the device in the same position. Changing direction clears zero. Lift estimates assume a rigid van with equal tracks. Suspension can change the result. Recheck after settling.</p>
+<p>Keep the device in the same position. Changing direction clears zero. Lift estimates assume a rigid van. Suspension can change the result. Recheck after settling.</p>
 <div class=row><button type=button id=clearZero>Clear zero</button><button class=primary>Save</button><button type=button id=cancel>Close</button></div></form></dialog>
-<script src="level.js"></script>
+<script src="level.js?v=2"></script>
 </html>
