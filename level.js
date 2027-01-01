@@ -7,10 +7,15 @@ function angles(up,reference,facing){
  if(vertical<.96)return null
  return [[front,right],[neg(front),neg(right)],[right,neg(front)],[neg(right),front]][facing].map(axis=>Math.atan2(dotProduct(up,axis),vertical)*180/Math.PI)
 }
-function lifts([p,r],base,track,rear=track){
+function lifts([p,r],base,track,rear=track,exact=false){
  const h=base*Math.tan(p*Math.PI/180),s=Math.tan(r*Math.PI/180)
  const heights=[h-track*s/2,h+track*s/2,-rear*s/2,rear*s/2]
- return heights.map(v=>Math.round(Math.max(...heights)-v))
+ return heights.map(v=>exact?Math.max(...heights)-v:Math.round(Math.max(...heights)-v))
+}
+function liftLevel(mm,max){
+ if(mm>max)return 'Over'
+ if(mm<.5)return 0
+ return Math.round(mm)===max?15:Math.max(1,Math.min(14,Math.round(15*mm/max)))
 }
 const $=id=>document.getElementById(id)
 let cfg=JSON.parse(localStorage.getItem('level.v1')||'null')||{base:0,track:0,tol:.5,facing:0}
@@ -27,6 +32,7 @@ function mounted([x,y,z]){
 let edge=null,filtered=null
 const zeroKey=()=>cfg.upright?'mountedZero':'zero'
 const direction=()=>cfg.upright?(cfg.back||0):cfg.facing
+cfg.limit??=10
 let live=false,testing=false,samples=[],stable=null,last=0
 function switchMode(){
  cfg.upright=!cfg.upright
@@ -51,25 +57,31 @@ function paint(a,msg){
  $('mode').textContent=testing?'DEMO · SIMULATED':live?'LIVE SENSOR':'STANDBY'
  $('statusText').textContent=msg||plan.title
  if($('mount'))$('mount').textContent=cfg.upright?'Upright ⇄':'Flat ⇄'
- $('ref').textContent=(cfg[zeroKey()]?'Calibrated':cfg.upright?'Calibration needed':'Factory axes')+' · ±'+cfg.tol+'° tolerance'
+ $('ref').textContent=(cfg[zeroKey()]?'Calibrated':cfg.upright?'Calibration needed':'Factory axes')+' · Lift scale 0–15'
  $('zero').disabled=!stable||!live
  $('start').textContent=live?'Stop':testing?'Exit demo':'Start level'
  $('demo').hidden=live||testing
  $('controls').hidden=!testing
  const dims=[cfg.base,cfg.track,cfg.rear]
- const mm=a&&dims.every(Boolean)?lifts(a,...dims):null
+ const max=Math.round(cfg.limit*10)
+ const mm=a&&dims.every(Boolean)?(ok?[0,0,0,0]:lifts(a,...dims,true)):null
+ const peak=mm?Math.max(...mm):0
+ const over=peak>max
+ if(over)$('statusText').textContent='Over limit · '+plan.title.replace('Start at ','')
+ if($('lift')){
+  $('lift').textContent=!mm?'—':over?'Over limit':liftLevel(peak,max)+' / 15'
+  $('top').textContent='15 · '+cfg.limit+' cm max'
+  $('meter').style?.setProperty('--pct',100*Math.min(peak/max,1)+'%')
+  $('meter').style?.setProperty('--fill',over?'#ff897f':'#ffca80')
+ }
  document.querySelectorAll('.gauge b').forEach((el,i)=>{
-  el.textContent=mm?mm[i]:'—'
+  el.textContent=mm?liftLevel(mm[i],max):'—'
   const active=plan.wheels.includes(['front left','front right','rear left','rear right'][i])
-  el.style.color=active?'#ffca80':ok?'#70f3ce':'#b7c5cb'
+  el.style.color=mm&&mm[i]>max?'#ff897f':active?'#ffca80':ok?'#70f3ce':'#b7c5cb'
   el.parentElement?.classList.toggle('selectedWheel',active)
  })
  const tip=ok?'No levellers needed.':plan.wheels.length===1?'1 leveller under the highlighted wheel. Park and recheck.':'2 levellers, one under each highlighted wheel. Park and recheck.'
- $('hint').textContent=a?tip+(mm?' Heights in mm estimate full correction.':''):(cfg.upright?'Stand upright with the back towards the ':'Lay flat, screen up. Point the top edge towards the ')+['windscreen','rear','right side','left side'][direction()]+'.'+(live?' Calibrate only on level ground.':'')
- ;['pitch','roll'].forEach((key,i)=>{
-  $(key).textContent=a?Math.abs(a[i]).toFixed(2)+'°':'—'
-  $(i?'side':'end').textContent=!a?(i?'Roll':'Pitch'):Math.abs(a[i])<=cfg.tol?'In range':(i?(a[i]>0?'Left':'Right'):(a[i]>0?'Rear':'Front'))+' low'
- })
+ $('hint').textContent=a?(over?'Full correction exceeds '+cfg.limit+' cm. Find a flatter spot.':tip+(mm?'':' Add van dimensions for lift estimates.')):(cfg.upright?'Stand upright with the back towards the ':'Lay flat, screen up. Point the top edge towards the ')+['windscreen','rear','right side','left side'][direction()]+'.'+(live?' Calibrate only on level ground.':'')
  $('dot').setAttribute('opacity',a?1:0)
  if(a){
   const scale=Math.min(12/cfg.tol,42/Math.hypot(...a))
@@ -132,8 +144,12 @@ function simulate(){paint([+$('p').value,+$('r').value])}
 $('p').oninput=$('r').oninput=simulate
 $('demo').onclick=()=>{testing=true;simulate()}
 $('settings').onclick=()=>{
- for(const key of ['base','track','rear','tol'])$(key).value=cfg[key]||''
+ for(const key of ['base','track','rear'])$(key).value=cfg[key]||''
  if($('orientationLabel'))$('orientationLabel').textContent=cfg.upright?'Back of device points towards':'Physical top edge points towards'
+ if($('limit')){
+  $('limit').value=cfg.limit
+  $('tol').value=(1000*Math.tan(cfg.tol*Math.PI/180)).toFixed(2)
+ }else $('tol').value=cfg.tol
  $('facing').selectedIndex=direction()
  $('setup').showModal()
 }
@@ -147,7 +163,11 @@ $('form').onsubmit=e=>{
  e.preventDefault()
  const count=['base','track','rear'].filter(k=>$(k).value).length
  if(count&&count!==3)return alert('Enter all three dimensions or leave all blank.')
- for(const key of ['base','track','rear','tol'])cfg[key]=+$(key).value
+ for(const key of ['base','track','rear'])cfg[key]=+$(key).value
+ if($('limit')){
+  cfg.limit=+$('limit').value
+  if(+$('tol').value!==+((1000*Math.tan(cfg.tol*Math.PI/180)).toFixed(2)))cfg.tol=Math.atan(+$('tol').value/1000)*180/Math.PI
+ }else cfg.tol=+$('tol').value
  if(direction()!==$('facing').selectedIndex)delete cfg[zeroKey()]
  cfg[cfg.upright?'back':'facing']=$('facing').selectedIndex;save();$('setup').close();refresh()
 }
