@@ -58,3 +58,13 @@ el.mount.onclick()
 feed(0,0)
 assert.equal(el.statusText.textContent,'Within tolerance')
 assert(run('!!cfg.zero && !!cfg.mountedZero'))
+
+for(const [p,r,expected] of [
+ [-1,1,'front left'],[-1,-1,'front right'],[1,1,'rear left'],[1,-1,'rear right'],
+ [-1,0,'front left,front right'],[1,0,'rear left,rear right'],
+ [0,1,'front left,rear left'],[0,-1,'front right,rear right'],[.5,-.5,'']
+])assert.equal(run('rampPlan(['+p+','+r+'],.5).wheels.join()'),expected)
+run('paint([-1,1])')
+assert.equal(el.statusText.textContent,'Start at front left')
+run('reset("Settling…")')
+assert(!el.hint.textContent.includes('leveller'))
