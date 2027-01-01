@@ -18,13 +18,30 @@ if(cfg.rear==null){
  if(!cfg.base&&!cfg.track)Object.assign(cfg,{base:2900,track:1570,rear:1550})
  else cfg.rear=cfg.track
 }
+// Rotate into a virtual flat device. Back of the screen becomes the forward edge.
+function mounted([x,y,z]){
+ const edge=[y,x,-y,-x]
+ const n=edge.indexOf(Math.max(...edge))
+ return {n,up:[[x,-z,y],[-y,-z,x],[-x,-z,-y],[y,-z,-x]][n]}
+}
+let edge=null,filtered=null
+const zeroKey=()=>cfg.upright?'mountedZero':'zero'
+const direction=()=>cfg.upright?(cfg.back||0):cfg.facing
 let live=false,testing=false,samples=[],stable=null,last=0
+function switchMode(){
+ cfg.upright=!cfg.upright
+ edge=null
+ save()
+ refresh()
+}
+if($('mount'))$('mount').onclick=switchMode
 function save(){localStorage.setItem('level.v1',JSON.stringify(cfg))}
 function paint(a,msg){
  const ok=a&&a.every(v=>Math.abs(v)<=cfg.tol)
  $('mode').textContent=testing?'DEMO · SIMULATED':live?'LIVE SENSOR':'STANDBY'
  $('statusText').textContent=msg||(ok?'Within tolerance':'Adjustment needed')
- $('ref').textContent=(cfg.zero?'Saved zero':'Factory axes')+' · ±'+cfg.tol+'° tolerance'
+ if($('mount'))$('mount').textContent=cfg.upright?'Upright ⇄':'Flat ⇄'
+ $('ref').textContent=(cfg[zeroKey()]?'Calibrated':cfg.upright?'Calibration needed':'Factory axes')+' · ±'+cfg.tol+'° tolerance'
  $('zero').disabled=!stable||!live
  $('start').textContent=live?'Stop':testing?'Exit demo':'Start level'
  $('demo').hidden=live||testing
@@ -35,7 +52,7 @@ function paint(a,msg){
   el.textContent=mm?mm[i]:'—'
   el.style.color=mm&&mm[i]&&!ok?'#ffca80':'#70f3ce'
  })
- $('hint').textContent=a?(mm?(testing?'Demo. ':'')+'Estimated lift in mm to reach zero. Dot points downhill.':'Enter wheelbase and track in Van setup for lift estimates.'):live?'Keep still and screen up. Use Set zero only on a known level pitch.':'Lay flat, screen up. Point the top edge towards the '+['windscreen','rear','right side','left side'][cfg.facing]+'.'
+ $('hint').textContent=a?(mm?(testing?'Demo. ':'')+'Estimated lift in mm to reach zero. Dot points downhill.':'Enter wheelbase and track in Van setup for lift estimates.'):(cfg.upright?'Stand upright with the back towards the ':'Lay flat, screen up. Point the top edge towards the ')+['windscreen','rear','right side','left side'][direction()]+'.'+(live?' Calibrate only on level ground.':'')
  ;['pitch','roll'].forEach((key,i)=>{
   $(key).textContent=a?Math.abs(a[i]).toFixed(2)+'°':'—'
   $(i?'side':'end').textContent=!a?(i?'Roll':'Pitch'):Math.abs(a[i])<=cfg.tol?'In range':(i?(a[i]>0?'Left':'Right'):(a[i]>0?'Rear':'Front'))+' low'
@@ -47,22 +64,36 @@ function paint(a,msg){
   $('dot').setAttribute('cy',150+scale*a[0])
  }
 }
-function reset(msg){samples=[];stable=null;paint(null,msg)}
+function reset(msg){samples=[];filtered=null;stable=null;paint(null,msg)}
 function read({beta,gamma}){
  if(!live||document.hidden||![beta,gamma].every(Number.isFinite))return
  const now=performance.now(),b=beta*Math.PI/180,g=gamma*Math.PI/180
- if(now-last>900)samples=[]
+ if(now-last>900){samples=[];filtered=null}
  last=now
- const up=[-Math.sin(g)*Math.cos(b),Math.sin(b),Math.cos(g)*Math.cos(b)]
- if(up[2]<.96)return reset('Place device flat')
- samples=samples.filter(s=>now-s.t<1250)
+ let up=[-Math.sin(g)*Math.cos(b),Math.sin(b),Math.cos(g)*Math.cos(b)]
+ if(cfg.upright){
+  const m=mounted(up)
+  if(m.up[2]<.82)return reset('Stand device upright')
+  if(edge!==m.n){reset('Settling…');edge=m.n}
+  up=m.up
+ }else if(up[2]<.96)return reset('Place device flat')
+ samples=samples.filter(s=>now-s.t<1450)
  samples.push({t:now,up})
  stable=null
  if(samples.length<5||now-samples[0].t<900)return paint(null,'Settling…')
  const avg=unit(up.map((_,i)=>samples.reduce((sum,s)=>sum+s.up[i],0)))
- if(samples.some(s=>dotProduct(s.up,avg)<Math.cos(.15*Math.PI/180)))return paint(null,'Movement detected')
+ if(samples.some(s=>dotProduct(s.up,avg)<Math.cos(.18*Math.PI/180))){
+  filtered=null
+  return paint(null,'Movement detected')
+ }
  stable=avg
- const a=angles(avg,cfg.zero||[0,0,1],cfg.facing)
+ if(cfg.upright&&(!cfg.mountedZero||cfg.edge!==edge))return paint(null,'Calibrate upright')
+ const a=angles(avg,cfg[zeroKey()]||[0,0,1],direction())
+ // Hold tiny fluctuations, but always show a tolerance crossing.
+ if(a&&filtered)a.forEach((v,i)=>{
+  if(Math.abs(v-filtered[i])<.025 && (Math.abs(v)<=cfg.tol)===(Math.abs(filtered[i])<=cfg.tol))a[i]=filtered[i]
+ })
+ filtered=a
  paint(a,a?null:'Check device position')
 }
 setInterval(()=>{if(live&&performance.now()-last>1800)reset('No fresh sensor data')},400)
@@ -78,8 +109,10 @@ $('start').onclick=async()=>{
 $('zero').onclick=()=>{
  if(!stable||performance.now()-last>900)return
  const candidate=stable
- if(confirm('Only set zero if the van is already level. Save this position?')){
- cfg.zero=candidate;save();reset('Rechecking…')
+ if(confirm('Only calibrate if the van is already level. Save this position?')){
+ cfg[zeroKey()]=candidate
+ if(cfg.upright)cfg.edge=edge
+ save();reset('Rechecking…')
  }
 }
 function simulate(){paint([+$('p').value,+$('r').value])}
@@ -87,22 +120,23 @@ $('p').oninput=$('r').oninput=simulate
 $('demo').onclick=()=>{testing=true;simulate()}
 $('settings').onclick=()=>{
  for(const key of ['base','track','rear','tol'])$(key).value=cfg[key]||''
- $('facing').selectedIndex=cfg.facing
+ if($('orientationLabel'))$('orientationLabel').textContent=cfg.upright?'Back of device points towards':'Physical top edge points towards'
+ $('facing').selectedIndex=direction()
  $('setup').showModal()
 }
 for(const [id,f] of [['ax',1570],['as',1560]])$(id).onclick=()=>{
  $('base').value=2900;$('track').value=f;$('rear').value=f-20
 }
 $('cancel').onclick=()=>$('setup').close()
-$('clearZero').onclick=()=>{delete cfg.zero;save();$('setup').close();refresh()}
+$('clearZero').onclick=()=>{delete cfg[zeroKey()];save();$('setup').close();refresh()}
 function refresh(){testing?simulate():reset(live?'Settling…':'Ready to measure')}
 $('form').onsubmit=e=>{
  e.preventDefault()
  const count=['base','track','rear'].filter(k=>$(k).value).length
  if(count&&count!==3)return alert('Enter all three dimensions or leave all blank.')
  for(const key of ['base','track','rear','tol'])cfg[key]=+$(key).value
- if(cfg.facing!==$('facing').selectedIndex)delete cfg.zero
- cfg.facing=$('facing').selectedIndex;save();$('setup').close();refresh()
+ if(direction()!==$('facing').selectedIndex)delete cfg[zeroKey()]
+ cfg[cfg.upright?'back':'facing']=$('facing').selectedIndex;save();$('setup').close();refresh()
 }
 refresh()
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js')
