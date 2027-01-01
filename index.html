@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=theme-color content="#080b0e"><link rel=manifest href="app.webmanifest"><title>LEVEL · Campervan</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#162427,transparent 60%),#07090c;color:#f5fafb;margin:auto;padding:18px;max-width:620px;font:15px system-ui;color-scheme:dark;--mint:#70f3ce}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}strong{letter-spacing:5px;font-size:19px}strong:before{content:'⊙';color:var(--mint);margin-right:7px}button,input,select{font:600 15px system-ui;border-radius:15px;border:1px solid #ffffff22;background:#1a2026;padding:12px;color:white;min-width:0}button{cursor:pointer}button:disabled{opacity:.42}main,dialog,.tile{background:linear-gradient(145deg,#192023ed,#0b0e12 70%);border:1px solid #ffffff1f;box-shadow:inset 0 1px #ffffff0e,0 12px 25px #0003;border-radius:26px;padding:16px;text-align:center}main{margin:17px 0 10px}small,label,p{color:#aab9c0;line-height:1.45}small{font-size:12px}em{font:700 11px system-ui;color:var(--mint);letter-spacing:2px}h2{margin:7px 0;font-size:22px}.gauge{height:clamp(220px,35svh,350px);position:relative;display:grid;grid-template-columns:1fr 46% 1fr;align-items:center}.gauge svg{width:100%;height:100%;grid-area:1/2/3/3}.gauge b{font-size:21px;display:block;margin-top:4px;font-variant-numeric:tabular-nums}.tile,footer button{flex:1}.tile{padding:13px;border-radius:19px}.tile b{font-size:24px;display:block;margin:3px}footer{margin:15px 0}#start,.primary{background:var(--mint);color:#04251d}dialog{width:min(92%,430px);text-align:left}dialog::backdrop{background:#000b}label{display:grid;gap:5px;margin:12px 0}#note{text-align:center;font-size:13px}#demo{background:none;border:none;color:var(--mint)}#hint{display:block;min-height:35px}input[type=range]{width:100%;accent-color:var(--mint)}@media(orientation:landscape) and (max-height:600px){body{max-width:950px;display:grid;grid-template-columns:56% 1fr;gap:10px;padding:10px}main{grid-area:1/1/6/2;margin:0;padding:9px}.gauge{height:60svh;min-height:160px}.tile{padding:5px}footer,#note{margin:0}}
+</style>
+<header><strong>LEVEL</strong><button id=settings>Van setup</button></header>
+<main><em id=mode>STANDBY</em><h2 id=statusText>Ready to measure</h2>
+<div class=gauge>
+<svg viewBox="0 0 160 290" aria-label="Van seen from above, front at top. Dot moves towards the low side.">
+<defs><linearGradient id=metal><stop stop-color="#405158"/><stop offset=".12" stop-color="#263238"/><stop offset=".8" stop-color="#182126"/><stop offset="1" stop-color="#425058"/></linearGradient></defs>
+<path fill="#70f3ce" d="M70 12L80 4L90 12Z"/>
+<g fill="#06090a" stroke="#617079"><rect x="11" y="60" width="138" height="35" rx="6"/><rect x="11" y="211" width="138" height="35" rx="6"/></g>
+<path d="M21 48 Q21 19 48 18 H112 Q139 19 139 48 V259 Q139 275 123 275 H37 Q21 275 21 259Z" fill="url(#metal)" stroke="#849599"/>
+<path d="M29 53 Q80 39 131 53 L123 82 Q80 74 37 82Z" fill="#080f14" stroke="#56646a"/>
+<path stroke="#a6fff0" stroke-width="4" d="M33 29l17 -4M110 25l17 4"/><path stroke="#f48773" stroke-width="4" d="M30 267h15M115 267h15"/>
+<g stroke="#718487" fill="none"><circle cx="80" cy="150" r="51" fill="#0b1419"/><circle cx="80" cy="150" r="30"/><path d="M80 98v104M28 150h104M44 219h72M44 229h72M44 239h72"/></g>
+<circle cx="80" cy="150" r="12" fill="none" stroke="#70f3ce"/><circle id=dot cx="80" cy="150" r="8" opacity="0" fill="#70f3ce"/>
+</svg>
+<div><small>Front left</small><b>—</b></div><div><small>Front right</small><b>—</b></div><div><small>Rear left</small><b>—</b></div><div><small>Rear right</small><b>—</b></div>
+</div><small id=hint>Lay the device flat, screen up, with the top edge pointing towards the windscreen.</small></main>
+<div class=row><div class=tile><small>Front / rear</small><b id=pitch>—</b><small id=end>Pitch</small></div><div class=tile><small>Left / right</small><b id=roll>—</b><small id=side>Roll</small></div></div>
+<footer><button id=start>Start level</button><button id=zero disabled>Set zero</button></footer>
+<section id=controls hidden><label>Demo pitch<input type=range min=-4 max=4 step=.1 value=-1.2 id=p></label><label>Demo roll<input type=range min=-4 max=4 step=.1 value=.8 id=r></label></section>
+<div id=note><small id=ref></small><br><button id=demo>Try demo</button></div>
+<dialog id=setup><form id=form><h2>Van setup</h2><p>Measure between axle centres and between left and right tyre centres. Leave both blank for angles only.</p>
+<label>Wheelbase (mm)<input type=number id=base min=1000 max=10000></label>
+<label>Track width (mm)<input type=number id=track min=700 max=4000></label>
+<label>Level tolerance per axis (°)<input type=number id=tol min=.1 max=2 step=.1 required></label>
+<label>Physical top edge points towards<select id=facing><option>Windscreen</option><option>Rear</option><option>Right side</option><option>Left side</option></select></label>
+<p>Keep the device in the same position. Changing direction clears zero. Lift estimates assume a rigid van with equal tracks. Suspension can change the result. Recheck after settling.</p>
+<div class=row><button type=button id=clearZero>Clear zero</button><button class=primary>Save</button><button type=button id=cancel>Close</button></div></form></dialog>
+<script src="level.js"></script>
+</html>
