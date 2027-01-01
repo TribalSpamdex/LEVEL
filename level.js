@@ -7,13 +7,17 @@ function angles(up,reference,facing){
  if(vertical<.96)return null
  return [[front,right],[neg(front),neg(right)],[right,neg(front)],[neg(right),front]][facing].map(axis=>Math.atan2(dotProduct(up,axis),vertical)*180/Math.PI)
 }
-function lifts([p,r],base,track){
- const h=base*Math.tan(p*Math.PI/180),w=track*Math.tan(r*Math.PI/180)
- const heights=[h,h+w,0,w]
+function lifts([p,r],base,track,rear=track){
+ const h=base*Math.tan(p*Math.PI/180),s=Math.tan(r*Math.PI/180)
+ const heights=[h-track*s/2,h+track*s/2,-rear*s/2,rear*s/2]
  return heights.map(v=>Math.round(Math.max(...heights)-v))
 }
 const $=id=>document.getElementById(id)
 let cfg=JSON.parse(localStorage.getItem('level.v1')||'null')||{base:0,track:0,tol:.5,facing:0}
+if(cfg.rear==null){
+ if(!cfg.base&&!cfg.track)Object.assign(cfg,{base:2900,track:1570,rear:1550})
+ else cfg.rear=cfg.track
+}
 let live=false,testing=false,samples=[],stable=null,last=0
 function save(){localStorage.setItem('level.v1',JSON.stringify(cfg))}
 function paint(a,msg){
@@ -25,13 +29,13 @@ function paint(a,msg){
  $('start').textContent=live?'Stop':testing?'Exit demo':'Start level'
  $('demo').hidden=live||testing
  $('controls').hidden=!testing
- const dims=testing?[3500,1800]:[cfg.base,cfg.track]
+ const dims=[cfg.base,cfg.track,cfg.rear]
  const mm=a&&dims.every(Boolean)?lifts(a,...dims):null
  document.querySelectorAll('.gauge b').forEach((el,i)=>{
   el.textContent=mm?mm[i]:'—'
   el.style.color=mm&&mm[i]&&!ok?'#ffca80':'#70f3ce'
  })
- $('hint').textContent=a?(mm?(testing?'Example 3500 × 1800 mm. ':'')+'Estimated lift in mm to reach zero. Dot points downhill.':'Enter wheelbase and track in Van setup for lift estimates.'):live?'Keep still and screen up. Use Set zero only on a known level pitch.':'Lay flat, screen up. Point the top edge towards the '+['windscreen','rear','right side','left side'][cfg.facing]+'.'
+ $('hint').textContent=a?(mm?(testing?'Demo. ':'')+'Estimated lift in mm to reach zero. Dot points downhill.':'Enter wheelbase and track in Van setup for lift estimates.'):live?'Keep still and screen up. Use Set zero only on a known level pitch.':'Lay flat, screen up. Point the top edge towards the '+['windscreen','rear','right side','left side'][cfg.facing]+'.'
  ;['pitch','roll'].forEach((key,i)=>{
   $(key).textContent=a?Math.abs(a[i]).toFixed(2)+'°':'—'
   $(i?'side':'end').textContent=!a?(i?'Roll':'Pitch'):Math.abs(a[i])<=cfg.tol?'In range':(i?(a[i]>0?'Left':'Right'):(a[i]>0?'Rear':'Front'))+' low'
@@ -82,17 +86,21 @@ function simulate(){paint([+$('p').value,+$('r').value])}
 $('p').oninput=$('r').oninput=simulate
 $('demo').onclick=()=>{testing=true;simulate()}
 $('settings').onclick=()=>{
- for(const key of ['base','track','tol'])$(key).value=cfg[key]||''
+ for(const key of ['base','track','rear','tol'])$(key).value=cfg[key]||''
  $('facing').selectedIndex=cfg.facing
  $('setup').showModal()
+}
+for(const [id,f] of [['ax',1570],['as',1560]])$(id).onclick=()=>{
+ $('base').value=2900;$('track').value=f;$('rear').value=f-20
 }
 $('cancel').onclick=()=>$('setup').close()
 $('clearZero').onclick=()=>{delete cfg.zero;save();$('setup').close();refresh()}
 function refresh(){testing?simulate():reset(live?'Settling…':'Ready to measure')}
 $('form').onsubmit=e=>{
  e.preventDefault()
- if(Boolean($('base').value)!==Boolean($('track').value))return alert('Enter both measurements or leave both blank.')
- for(const key of ['base','track','tol'])cfg[key]=+$(key).value
+ const count=['base','track','rear'].filter(k=>$(k).value).length
+ if(count&&count!==3)return alert('Enter all three dimensions or leave all blank.')
+ for(const key of ['base','track','rear','tol'])cfg[key]=+$(key).value
  if(cfg.facing!==$('facing').selectedIndex)delete cfg.zero
  cfg.facing=$('facing').selectedIndex;save();$('setup').close();refresh()
 }
