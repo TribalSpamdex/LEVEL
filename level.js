@@ -74,11 +74,11 @@ function paint(a,msg){
   $('meter').style?.setProperty('--pct',100*Math.min(peak/max,1)+'%')
   $('meter').style?.setProperty('--fill',over?'#ff897f':'#ffca80')
  }
- document.querySelectorAll('.gauge b').forEach((el,i)=>{
-  el.textContent=mm?liftLevel(mm[i],max):'—'
+ document.querySelectorAll('.tyre text').forEach((el,i)=>{
   const active=plan.wheels.includes(['front left','front right','rear left','rear right'][i])
-  el.style.color=mm&&mm[i]>max?'#ff897f':active?'#ffca80':ok?'#70f3ce':'#b7c5cb'
-  el.parentElement?.classList.toggle('selectedWheel',active)
+  el.textContent=active&&mm?liftLevel(mm[i],max):''
+  el.parentElement?.classList.toggle('active',active)
+  el.parentElement?.classList.toggle('excess',!!(active&&mm&&mm[i]>max))
  })
  const tip=ok?'No levellers needed.':plan.wheels.length===1?'1 leveller under the highlighted wheel. Park and recheck.':'2 levellers, one under each highlighted wheel. Park and recheck.'
  $('hint').textContent=a?(over?'Full correction exceeds '+cfg.limit+' cm. Find a flatter spot.':tip+(mm?'':' Add van dimensions for lift estimates.')):(cfg.upright?'Stand upright with the back towards the ':'Lay flat, screen up. Point the top edge towards the ')+['windscreen','rear','right side','left side'][direction()]+'.'+(live?' Calibrate only on level ground.':'')
