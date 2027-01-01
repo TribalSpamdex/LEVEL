@@ -23,3 +23,6 @@ run('read({beta:2,gamma:1})')
 assert.equal(el.pitch.textContent,'—')
 now+=2000;tick()
 assert.equal(el.statusText.textContent,'No fresh sensor data')
+
+assert.deepEqual(lifts([0,2],2900,1570,1550),[55,0,54,0])
+assert.deepEqual(lifts([1,0],2900,1560,1540),[0,0,51,51])
