@@ -36,10 +36,20 @@ function switchMode(){
 }
 if($('mount'))$('mount').onclick=switchMode
 function save(){localStorage.setItem('level.v1',JSON.stringify(cfg))}
+function rampPlan(a,tol){
+ if(!a)return {wheels:[],title:''}
+ const [p,r]=a
+ const end=Math.abs(p)<=tol?'':p>0?'rear':'front'
+ const side=Math.abs(r)<=tol?'':r>0?'left':'right'
+ const wheels=['front left','front right','rear left','rear right'].filter(name=>
+  (end||side)&&name.startsWith(end)&&name.endsWith(side))
+ return {wheels,title:wheels.length===1?'Start at '+wheels[0]:wheels.length?'Both '+(end||side)+' wheels':'Within tolerance'}
+}
 function paint(a,msg){
+ const plan=rampPlan(a,cfg.tol)
  const ok=a&&a.every(v=>Math.abs(v)<=cfg.tol)
  $('mode').textContent=testing?'DEMO · SIMULATED':live?'LIVE SENSOR':'STANDBY'
- $('statusText').textContent=msg||(ok?'Within tolerance':'Adjustment needed')
+ $('statusText').textContent=msg||plan.title
  if($('mount'))$('mount').textContent=cfg.upright?'Upright ⇄':'Flat ⇄'
  $('ref').textContent=(cfg[zeroKey()]?'Calibrated':cfg.upright?'Calibration needed':'Factory axes')+' · ±'+cfg.tol+'° tolerance'
  $('zero').disabled=!stable||!live
@@ -50,9 +60,12 @@ function paint(a,msg){
  const mm=a&&dims.every(Boolean)?lifts(a,...dims):null
  document.querySelectorAll('.gauge b').forEach((el,i)=>{
   el.textContent=mm?mm[i]:'—'
-  el.style.color=mm&&mm[i]&&!ok?'#ffca80':'#70f3ce'
+  const active=plan.wheels.includes(['front left','front right','rear left','rear right'][i])
+  el.style.color=active?'#ffca80':ok?'#70f3ce':'#b7c5cb'
+  el.parentElement?.classList.toggle('selectedWheel',active)
  })
- $('hint').textContent=a?(mm?(testing?'Demo. ':'')+'Estimated lift in mm to reach zero. Dot points downhill.':'Enter wheelbase and track in Van setup for lift estimates.'):(cfg.upright?'Stand upright with the back towards the ':'Lay flat, screen up. Point the top edge towards the ')+['windscreen','rear','right side','left side'][direction()]+'.'+(live?' Calibrate only on level ground.':'')
+ const tip=ok?'No levellers needed.':plan.wheels.length===1?'1 leveller under the highlighted wheel. Park and recheck.':'2 levellers, one under each highlighted wheel. Park and recheck.'
+ $('hint').textContent=a?tip+(mm?' Heights in mm estimate full correction.':''):(cfg.upright?'Stand upright with the back towards the ':'Lay flat, screen up. Point the top edge towards the ')+['windscreen','rear','right side','left side'][direction()]+'.'+(live?' Calibrate only on level ground.':'')
  ;['pitch','roll'].forEach((key,i)=>{
   $(key).textContent=a?Math.abs(a[i]).toFixed(2)+'°':'—'
   $(i?'side':'end').textContent=!a?(i?'Roll':'Pitch'):Math.abs(a[i])<=cfg.tol?'In range':(i?(a[i]>0?'Left':'Right'):(a[i]>0?'Rear':'Front'))+' low'
